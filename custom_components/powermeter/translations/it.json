@@ -27,20 +27,20 @@
         "data_description": {
           "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
           "has_battery": "Mostra il livello batteria se il dispositivo ne è dotato."
-        },
-        "cloud": {
-          "title": "Collega il cloud PowerMeter",
-          "description": "Inserisci la chiave API esterna per Home Assistant creata nell'app PowerMeter per questo asset.",
-          "data": {
-            "api_key": "Chiave API esterna"
-          }
-        },
-        "local": {
-          "title": "Collega il dispositivo locale",
-          "description": "Inserisci l'indirizzo HTTP del dispositivo nella tua rete locale.",
-          "data": {
-            "base_url": "Indirizzo del dispositivo"
-          }
+        }
+      },
+      "cloud": {
+        "title": "Collega il cloud PowerMeter",
+        "description": "Inserisci la chiave API esterna per Home Assistant creata nell'app PowerMeter per questo asset.",
+        "data": {
+          "api_key": "Chiave API esterna"
+        }
+      },
+      "local": {
+        "title": "Collega il dispositivo locale",
+        "description": "Inserisci l'indirizzo HTTP del dispositivo nella tua rete locale.",
+        "data": {
+          "base_url": "Indirizzo del dispositivo"
         }
       }
     },

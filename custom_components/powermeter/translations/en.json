@@ -27,20 +27,20 @@
         "data_description": {
           "model": "The model determines whether individual channels are shown. Leave unspecified to keep existing settings.",
           "has_battery": "Show the battery level if the device has a battery."
-        },
-        "cloud": {
-          "title": "Connect PowerMeter cloud",
-          "description": "Enter the external Home Assistant API key created in the PowerMeter app for this asset.",
-          "data": {
-            "api_key": "External API key"
-          }
-        },
-        "local": {
-          "title": "Connect local device",
-          "description": "Enter the HTTP address of the device on your local network.",
-          "data": {
-            "base_url": "Device address"
-          }
+        }
+      },
+      "cloud": {
+        "title": "Connect PowerMeter cloud",
+        "description": "Enter the external Home Assistant API key created in the PowerMeter app for this asset.",
+        "data": {
+          "api_key": "External API key"
+        }
+      },
+      "local": {
+        "title": "Connect local device",
+        "description": "Enter the HTTP address of the device on your local network.",
+        "data": {
+          "base_url": "Device address"
         }
       }
     },

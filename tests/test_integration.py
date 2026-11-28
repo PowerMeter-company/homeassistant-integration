@@ -51,6 +51,19 @@ async def test_model_field_translations(hass: HomeAssistant):
         assert translations[key] == "Modello PowerMeter"
 
 
+@pytest.mark.parametrize(
+    ("language", "cloud_label", "local_label"),
+    [
+        ("en", "External API key", "Device address"),
+        ("it", "Chiave API esterna", "Indirizzo del dispositivo"),
+    ],
+)
+async def test_connection_step_translations(hass, language, cloud_label, local_label):
+    translations = await async_get_translations(hass, language, "config", integrations={DOMAIN})
+    assert translations["component.powermeter.config.step.cloud.data.api_key"] == cloud_label
+    assert translations["component.powermeter.config.step.local.data.base_url"] == local_label
+
+
 async def test_dropdown_matches_visible_descriptions(hass: HomeAssistant):
     translations = await async_get_translations(hass, "it", "selector", integrations={DOMAIN})
     flow = await hass.config_entries.flow.async_init(

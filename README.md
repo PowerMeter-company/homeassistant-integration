@@ -77,11 +77,14 @@ con un dispositivo reale e con l'ambiente cloud prima di una pubblicazione.
 
 ## Test
 
-I test richiedono Python 3.14, Home Assistant e
-`pytest-homeassistant-custom-component`. Sono stati verificati con Home
-Assistant 2026.11.3:
+I test automatici richiedono Python 3.14 e il pacchetto
+`pytest-homeassistant-custom-component`, che installa Home Assistant
+2026.10.4. L'integrazione è stata anche provata su Home Assistant 2026.11.3:
 
 ```shell
-python -m pip install homeassistant==2026.11.3 pytest-homeassistant-custom-component pytest-asyncio
+python -m pip install pytest-homeassistant-custom-component==0.13.375
 python -m pytest -q tests
 ```
+
+GitHub Actions esegue i test, hassfest e la validazione HACS a ogni push e pull
+request, ogni giorno e su richiesta dalla scheda Actions.

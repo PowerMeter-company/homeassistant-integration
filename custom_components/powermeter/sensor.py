@@ -12,10 +12,8 @@ from homeassistant.helpers.update_coordinator import CoordinatorEntity
 
 from . import PowerMeterCoordinator
 from .const import (
-    CONF_CONNECTION,
     CONF_HAS_BATTERY,
     CONF_THREE_PHASE,
-    CONNECTION_LOCAL,
     DOMAIN,
 )
 
@@ -30,7 +28,7 @@ async def async_setup_entry(
     entities: list[SensorEntity] = [
         PowerMeterPowerSensor(entry.runtime_data, entry, field) for field in fields
     ]
-    if entry.data.get(CONF_HAS_BATTERY, False) and entry.data[CONF_CONNECTION] == CONNECTION_LOCAL:
+    if entry.data.get(CONF_HAS_BATTERY, False):
         entities.append(PowerMeterBatterySensor(entry.runtime_data, entry))
     async_add_entities(entities)
 
@@ -75,7 +73,7 @@ class PowerMeterPowerSensor(CoordinatorEntity[PowerMeterCoordinator], SensorEnti
 
 
 class PowerMeterBatterySensor(CoordinatorEntity[PowerMeterCoordinator], SensorEntity):
-    """Local battery percentage."""
+    """Battery percentage."""
 
     _attr_has_entity_name = True
     _attr_translation_key = "battery"

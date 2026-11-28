@@ -7,14 +7,12 @@
         "data": {
           "name": "Nome",
           "connection": "Connessione",
-          "base_url": "URL di base",
           "model": "Modello PowerMeter",
-          "has_battery": "Il dispositivo ha una batteria",
-          "api_key": "Chiave API esterna (solo cloud)"
+          "has_battery": "Il dispositivo ha una batteria"
         },
         "data_description": {
           "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
-          "has_battery": "Mostra il livello batteria per la connessione locale. Per il cloud non è ancora disponibile."
+          "has_battery": "Mostra il livello batteria se il dispositivo ne è dotato."
         }
       },
       "reconfigure": {
@@ -23,20 +21,32 @@
         "data": {
           "name": "Nome",
           "connection": "Connessione",
-          "base_url": "URL di base",
           "model": "Modello PowerMeter",
-          "has_battery": "Il dispositivo ha una batteria",
-          "api_key": "Chiave API esterna (solo cloud)"
+          "has_battery": "Il dispositivo ha una batteria"
         },
         "data_description": {
           "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
-          "has_battery": "Mostra il livello batteria per la connessione locale. Per il cloud non è ancora disponibile."
+          "has_battery": "Mostra il livello batteria se il dispositivo ne è dotato."
+        },
+        "cloud": {
+          "title": "Collega il cloud PowerMeter",
+          "description": "Inserisci la chiave API esterna per Home Assistant creata nell'app PowerMeter per questo asset.",
+          "data": {
+            "api_key": "Chiave API esterna"
+          }
+        },
+        "local": {
+          "title": "Collega il dispositivo locale",
+          "description": "Inserisci l'indirizzo HTTP del dispositivo nella tua rete locale.",
+          "data": {
+            "base_url": "Indirizzo del dispositivo"
+          }
         }
       }
     },
     "error": {
       "cannot_connect": "Impossibile connettersi al servizio o al dispositivo.",
-      "invalid_input": "Inserisci un nome e un URL cloud HTTPS o locale HTTP valido, senza credenziali o query.",
+      "invalid_input": "Inserisci dati validi; l'indirizzo locale deve usare HTTP, senza credenziali o query.",
       "key_required": "Inserisci la chiave API esterna di questo asset cloud.",
       "no_data": "Non è disponibile una misura valida e recente. La chiave potrebbe non essere valida, l'asset potrebbe non avere dati oppure l'orologio del dispositivo potrebbe essere errato.",
       "rate_limited": "Il servizio cloud limita le richieste. Attendi e riprova."

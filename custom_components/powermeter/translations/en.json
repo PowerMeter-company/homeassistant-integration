@@ -7,14 +7,12 @@
         "data": {
           "name": "Name",
           "connection": "Connection",
-          "base_url": "Base URL",
           "model": "PowerMeter model",
-          "has_battery": "Device has a battery",
-          "api_key": "External API key (cloud only)"
+          "has_battery": "Device has a battery"
         },
         "data_description": {
           "model": "The model determines whether individual channels are shown. Leave unspecified to keep existing settings.",
-          "has_battery": "Show battery level for local connections. Cloud battery data is not yet supported."
+          "has_battery": "Show the battery level if the device has a battery."
         }
       },
       "reconfigure": {
@@ -23,20 +21,32 @@
         "data": {
           "name": "Name",
           "connection": "Connection",
-          "base_url": "Base URL",
           "model": "PowerMeter model",
-          "has_battery": "Device has a battery",
-          "api_key": "External API key (cloud only)"
+          "has_battery": "Device has a battery"
         },
         "data_description": {
           "model": "The model determines whether individual channels are shown. Leave unspecified to keep existing settings.",
-          "has_battery": "Show battery level for local connections. Cloud battery data is not yet supported."
+          "has_battery": "Show the battery level if the device has a battery."
+        },
+        "cloud": {
+          "title": "Connect PowerMeter cloud",
+          "description": "Enter the external Home Assistant API key created in the PowerMeter app for this asset.",
+          "data": {
+            "api_key": "External API key"
+          }
+        },
+        "local": {
+          "title": "Connect local device",
+          "description": "Enter the HTTP address of the device on your local network.",
+          "data": {
+            "base_url": "Device address"
+          }
         }
       }
     },
     "error": {
       "cannot_connect": "Could not connect to the service or device.",
-      "invalid_input": "Enter a name and a valid HTTPS cloud URL or HTTP local URL, without credentials or a query string.",
+      "invalid_input": "Enter valid details; the local address must use HTTP without credentials or a query string.",
       "key_required": "Enter the external API key for this cloud asset.",
       "no_data": "No valid, recent measurement is available. The key may be invalid, the asset may have no data, or the device clock may be incorrect.",
       "rate_limited": "The cloud service is rate limiting requests. Wait and try again."

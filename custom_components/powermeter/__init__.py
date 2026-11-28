@@ -12,11 +12,12 @@ from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, Upda
 
 from .api import CloudRequestGate, Measurement, PowerMeterClient, PowerMeterError, RateLimited
 from .const import (
+    CLOUD_BASE_URL,
     CONF_BASE_URL,
     CONF_CONNECTION,
     CONF_HAS_BATTERY,
     CONF_THREE_PHASE,
-    CONNECTION_LOCAL,
+    CONNECTION_CLOUD,
     DOMAIN,
     UPDATE_INTERVAL,
 )
@@ -34,7 +35,7 @@ def make_client(hass: HomeAssistant, data: Mapping[str, Any]) -> PowerMeterClien
     """Create a client for an entry or a configuration flow."""
     return PowerMeterClient(
         async_get_clientsession(hass),
-        data[CONF_BASE_URL],
+        CLOUD_BASE_URL if data[CONF_CONNECTION] == CONNECTION_CLOUD else data[CONF_BASE_URL],
         data[CONF_CONNECTION],
         data.get(CONF_API_KEY),
         get_cloud_gate(hass),
@@ -51,10 +52,7 @@ class PowerMeterCoordinator(DataUpdateCoordinator[Measurement]):
         self.client = make_client(hass, entry.data)
         self._entry_title = entry.title
         self._three_phase = entry.data.get(CONF_THREE_PHASE, False)
-        self._battery = (
-            entry.data.get(CONF_HAS_BATTERY, False)
-            and entry.data[CONF_CONNECTION] == CONNECTION_LOCAL
-        )
+        self._battery = entry.data.get(CONF_HAS_BATTERY, False)
         self._missing_phases: set[str] = set()
 
     async def _async_update_data(self) -> Measurement:

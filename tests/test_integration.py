@@ -26,6 +26,24 @@ CLOUD = {
 }
 
 
+async def submit_flow(hass, flow, data):
+    general = {
+        key: value
+        for key, value in data.items()
+        if key in ("name", "connection", "model", "has_battery")
+    }
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], user_input=general
+    )
+    assert result["step_id"] == data["connection"]
+    details = (
+        {"api_key": data["api_key"]}
+        if data["connection"] == "cloud"
+        else {"base_url": data["base_url"]}
+    )
+    return await hass.config_entries.flow.async_configure(result["flow_id"], user_input=details)
+
+
 async def test_model_field_translations(hass: HomeAssistant):
     translations = await async_get_translations(hass, "it", "config", integrations={DOMAIN})
     for step in ("user", "reconfigure"):
@@ -90,30 +108,26 @@ async def test_cloud_flow_duplicate_and_reconfigure(hass: HomeAssistant):
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
         assert result["type"] == "form"
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input=CLOUD
-        )
+        result = await submit_flow(hass, result, CLOUD)
         assert result["type"] == "create_entry"
         await hass.async_block_till_done()
         entry = hass.config_entries.async_entries(DOMAIN)[0]
+        assert entry.data["base_url"] == "https://api.powermeter.info"
+        assert entry.runtime_data.client._url == "https://api.powermeter.info/getlastdata"
         entity_id = "sensor.meter_power"
         assert hass.states.get(entity_id).state == "10"
 
         duplicate = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
-        duplicate = await hass.config_entries.flow.async_configure(
-            duplicate["flow_id"], user_input=CLOUD
-        )
+        duplicate = await submit_flow(hass, duplicate, CLOUD)
         assert duplicate["reason"] == "already_configured"
 
         result = await hass.config_entries.flow.async_init(
             DOMAIN,
             context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
-        result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input={**CLOUD, "api_key": "new-key"}
-        )
+        result = await submit_flow(hass, result, {**CLOUD, "api_key": "new-key"})
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.data["api_key"] == "new-key"
@@ -126,15 +140,18 @@ async def test_cloud_flow_rejects_missing_key_and_empty_data(hass: HomeAssistant
         DOMAIN, context={"source": config_entries.SOURCE_USER}
     )
     result = await hass.config_entries.flow.async_configure(
-        result["flow_id"], user_input={key: val for key, val in CLOUD.items() if key != "api_key"}
+        result["flow_id"], user_input={"name": "Meter", "connection": "cloud"}
     )
+    assert result["step_id"] == "cloud"
+    assert all(field.schema != "base_url" for field in result["data_schema"].schema)
+    result = await hass.config_entries.flow.async_configure(result["flow_id"], user_input={})
     assert result["errors"]["api_key"] == "key_required"
     with patch(
         "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
         side_effect=InvalidData("No current measurement is available"),
     ):
         result = await hass.config_entries.flow.async_configure(
-            result["flow_id"], user_input=CLOUD
+            result["flow_id"], user_input={"api_key": CLOUD["api_key"]}
         )
     assert result["errors"]["base"] == "no_data"
 
@@ -157,9 +174,7 @@ async def test_model_selects_channels_for_existing_entry(hass: HomeAssistant, ca
             DOMAIN,
             context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], user_input={**LOCAL, "model": "green_vision"}
-        )
+        result = await submit_flow(hass, flow, {**LOCAL, "model": "green_vision"})
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert hass.states.get("sensor.meter_power").state == "135"
@@ -203,9 +218,7 @@ async def test_model_preview_controls_channels(hass: HomeAssistant, model, has_p
         flow = await hass.config_entries.flow.async_init(
             DOMAIN, context={"source": config_entries.SOURCE_USER}
         )
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], user_input={**LOCAL, "model": model}
-        )
+        result = await submit_flow(hass, flow, {**LOCAL, "model": model})
         assert result["type"] == "create_entry"
         await hass.async_block_till_done()
         assert hass.states.get("sensor.meter_power").state == "10"
@@ -225,9 +238,7 @@ async def test_reconfigure_unspecified_preserves_old_phase_setting(hass: HomeAss
             DOMAIN,
             context={"source": config_entries.SOURCE_RECONFIGURE, "entry_id": entry.entry_id},
         )
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], user_input={**LOCAL, "model": "unspecified"}
-        )
+        result = await submit_flow(hass, flow, {**LOCAL, "model": "unspecified"})
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.data["three_phase"] is True
@@ -262,9 +273,7 @@ async def test_grouped_model_reconfiguration(hass: HomeAssistant, old_model, new
         )
         field = next(key for key in flow["data_schema"].schema if key.schema == "model")
         assert field.default() == new_model
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], user_input={**LOCAL, "model": new_model}
-        )
+        result = await submit_flow(hass, flow, {**LOCAL, "model": new_model})
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.data["model"] == new_model
@@ -297,9 +306,7 @@ async def test_removed_models_are_not_selectable_but_can_be_reconfigured(
         model_selector = schema.schema[model_field]
         assert removed_model not in model_selector.config["options"]
         assert model_field.default() == "unspecified"
-        result = await hass.config_entries.flow.async_configure(
-            flow["flow_id"], user_input={**LOCAL, "model": "unspecified"}
-        )
+        result = await submit_flow(hass, flow, {**LOCAL, "model": "unspecified"})
         assert result["reason"] == "reconfigure_successful"
         await hass.async_block_till_done()
         assert entry.data["three_phase"] is False
@@ -328,8 +335,31 @@ async def test_local_battery_sensor_recovery(hass: HomeAssistant):
         assert hass.states.get("sensor.meter_battery").state == "0"
 
 
-async def test_cloud_does_not_expose_unverified_battery(hass: HomeAssistant):
+async def test_cloud_battery_sensor_recovery(hass: HomeAssistant, caplog):
     entry = MockConfigEntry(domain=DOMAIN, title="Meter", data={**CLOUD, "has_battery": True})
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=Measurement(10, 1000, battery=75),
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        battery = hass.states.get("sensor.meter_battery")
+        assert battery.state == "75"
+        assert battery.attributes["unit_of_measurement"] == "%"
+        get_measurement.return_value = Measurement(10, 1000)
+        await entry.runtime_data.async_refresh()
+        assert hass.states.get("sensor.meter_battery").state == "unavailable"
+        assert hass.states.get("sensor.meter_power").state == "10"
+        assert "battery is missing or invalid" in caplog.text
+        get_measurement.return_value = Measurement(10, 1000, battery=0)
+        await entry.runtime_data.async_refresh()
+        assert hass.states.get("sensor.meter_battery").state == "0"
+
+
+async def test_existing_cloud_entry_uses_official_endpoint(hass: HomeAssistant):
+    entry = MockConfigEntry(domain=DOMAIN, title="Meter", data=CLOUD)
     entry.add_to_hass(hass)
     with patch(
         "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
@@ -337,5 +367,24 @@ async def test_cloud_does_not_expose_unverified_battery(hass: HomeAssistant):
         return_value=Measurement(10, 1000),
     ):
         assert await hass.config_entries.async_setup(entry.entry_id)
-        await hass.async_block_till_done()
-        assert hass.states.get("sensor.meter_battery") is None
+        assert entry.runtime_data.client._url == "https://api.powermeter.info/getlastdata"
+        flow = await hass.config_entries.flow.async_init(
+            DOMAIN, context={"source": config_entries.SOURCE_USER}
+        )
+        result = await submit_flow(hass, flow, CLOUD)
+        assert result["reason"] == "already_configured"
+
+
+async def test_local_flow_requires_http_address(hass: HomeAssistant):
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    flow = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], user_input={"name": "Meter", "connection": "local"}
+    )
+    assert flow["step_id"] == "local"
+    assert all(field.schema != "api_key" for field in flow["data_schema"].schema)
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"], user_input={"base_url": "https://example.com"}
+    )
+    assert result["errors"]["base"] == "invalid_input"

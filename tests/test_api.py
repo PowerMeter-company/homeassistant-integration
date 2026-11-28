@@ -79,13 +79,17 @@ def test_local_battery_percentage(value, expected):
     assert sample.battery == expected
 
 
-def test_cloud_battery_is_not_interpreted():
+@pytest.mark.parametrize(
+    ("value", "expected"),
+    [(0, 0), ("95", 95), (100, 100), (101, None), (-1, None), ("bad", None), (None, None), (True, None)],
+)
+def test_cloud_battery_uses_charge_only(value, expected):
     sample = parse_measurement(
-        {"power": 1, "timestamp": 1000, "vbatt": 95, "charge": 100},
+        {"power": 1, "timestamp": 1000, "vbatt": 42, "charge": value},
         CONNECTION_CLOUD,
         1000,
     )
-    assert sample.battery is None
+    assert sample.battery == expected
 
 
 @pytest.mark.parametrize(

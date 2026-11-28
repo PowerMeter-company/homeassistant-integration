@@ -11,6 +11,7 @@ from homeassistant.helpers import selector
 from . import make_client
 from .api import CannotConnect, InvalidData, RateLimited, normalize_base_url
 from .const import (
+    CLOUD_BASE_URL,
     CONF_BASE_URL,
     CONF_CONNECTION,
     CONF_HAS_BATTERY,
@@ -42,7 +43,6 @@ def _schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     translation_key="connection",
                 )
             ),
-            vol.Required(CONF_BASE_URL, default=defaults.get(CONF_BASE_URL, "")): str,
             vol.Required(CONF_MODEL, default=model):
                 selector.SelectSelector(
                     selector.SelectSelectorConfig(
@@ -52,9 +52,6 @@ def _schema(defaults: dict[str, Any] | None = None) -> vol.Schema:
                     )
                 ),
             vol.Optional(CONF_HAS_BATTERY, default=defaults.get(CONF_HAS_BATTERY, False)): bool,
-            vol.Optional(CONF_API_KEY): selector.TextSelector(
-                selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
-            ),
         }
     )
 
@@ -64,7 +61,10 @@ class PowerMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
     VERSION = 1
 
-    async def _handle(
+    def __init__(self) -> None:
+        self._data: dict[str, Any] = {}
+
+    async def _start(
         self, step: str, user_input: dict[str, Any] | None
     ) -> config_entries.ConfigFlowResult:
         entry = self._get_reconfigure_entry() if step == "reconfigure" else None
@@ -72,12 +72,11 @@ class PowerMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
         if user_input is not None:
             data = dict(user_input)
             try:
-                data[CONF_BASE_URL] = normalize_base_url(
-                    data[CONF_BASE_URL], data[CONF_CONNECTION]
-                )
                 if not data[CONF_NAME].strip():
                     raise ValueError("Empty name")
                 data[CONF_NAME] = data[CONF_NAME].strip()
+                if data[CONF_CONNECTION] not in (CONNECTION_CLOUD, CONNECTION_LOCAL):
+                    raise ValueError("Invalid connection")
                 model = data.get(CONF_MODEL, MODEL_UNSPECIFIED)
                 if model not in MODELS:
                     raise ValueError("Invalid model")
@@ -88,28 +87,65 @@ class PowerMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                     else MODELS[model]
                 )
                 data[CONF_HAS_BATTERY] = data.get(CONF_HAS_BATTERY, False)
-                if data[CONF_CONNECTION] == CONNECTION_CLOUD:
-                    key = data.get(CONF_API_KEY, "").strip()
-                    if not key:
-                        errors[CONF_API_KEY] = "key_required"
-                    else:
-                        data[CONF_API_KEY] = key
-                else:
-                    data.pop(CONF_API_KEY, None)
             except ValueError:
                 errors["base"] = "invalid_input"
+            else:
+                self._data = data
+                if data[CONF_CONNECTION] == CONNECTION_CLOUD:
+                    return await self.async_step_cloud()
+                return await self.async_step_local()
+
+        defaults = dict(entry.data) if entry else {}
+        return self.async_show_form(step_id=step, data_schema=_schema(defaults), errors=errors)
+
+    async def _connection_step(
+        self, step: str, user_input: dict[str, Any] | None
+    ) -> config_entries.ConfigFlowResult:
+        entry = self._get_reconfigure_entry() if self.source == config_entries.SOURCE_RECONFIGURE else None
+        errors: dict[str, str] = {}
+        if step == CONNECTION_CLOUD:
+            schema = vol.Schema({
+                vol.Optional(CONF_API_KEY): selector.TextSelector(
+                    selector.TextSelectorConfig(type=selector.TextSelectorType.PASSWORD)
+                )
+            })
+        else:
+            current_url = (
+                entry.data.get(CONF_BASE_URL, "")
+                if entry and entry.data.get(CONF_CONNECTION) == CONNECTION_LOCAL
+                else ""
+            )
+            schema = vol.Schema({vol.Required(CONF_BASE_URL, default=current_url): str})
+
+        if user_input is not None:
+            data = dict(self._data)
+            if step == CONNECTION_CLOUD:
+                key = user_input.get(CONF_API_KEY, "").strip()
+                if not key:
+                    errors[CONF_API_KEY] = "key_required"
+                else:
+                    data[CONF_API_KEY] = key
+                    data[CONF_BASE_URL] = CLOUD_BASE_URL
+            else:
+                try:
+                    data[CONF_BASE_URL] = normalize_base_url(
+                        user_input[CONF_BASE_URL], CONNECTION_LOCAL
+                    )
+                except ValueError:
+                    errors["base"] = "invalid_input"
 
             if not errors:
                 for existing in self._async_current_entries():
                     if entry and existing.entry_id == entry.entry_id:
                         continue
+                    if existing.data.get(CONF_CONNECTION) != step:
+                        continue
                     if (
-                        existing.data.get(CONF_CONNECTION) == data[CONF_CONNECTION]
+                        step == CONNECTION_CLOUD
+                        and existing.data.get(CONF_API_KEY) == data[CONF_API_KEY]
+                    ) or (
+                        step == CONNECTION_LOCAL
                         and existing.data.get(CONF_BASE_URL) == data[CONF_BASE_URL]
-                        and (
-                            data[CONF_CONNECTION] == CONNECTION_LOCAL
-                            or existing.data.get(CONF_API_KEY) == data.get(CONF_API_KEY)
-                        )
                     ):
                         return self.async_abort(reason="already_configured")
                 try:
@@ -127,16 +163,24 @@ class PowerMeterConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
                         )
                     return self.async_create_entry(title=data[CONF_NAME], data=data)
 
-        defaults = dict(entry.data) if entry else {}
-        defaults.pop(CONF_API_KEY, None)
-        return self.async_show_form(step_id=step, data_schema=_schema(defaults), errors=errors)
+        return self.async_show_form(step_id=step, data_schema=schema, errors=errors)
 
     async def async_step_user(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        return await self._handle("user", user_input)
+        return await self._start("user", user_input)
 
     async def async_step_reconfigure(
         self, user_input: dict[str, Any] | None = None
     ) -> config_entries.ConfigFlowResult:
-        return await self._handle("reconfigure", user_input)
+        return await self._start("reconfigure", user_input)
+
+    async def async_step_cloud(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        return await self._connection_step(CONNECTION_CLOUD, user_input)
+
+    async def async_step_local(
+        self, user_input: dict[str, Any] | None = None
+    ) -> config_entries.ConfigFlowResult:
+        return await self._connection_step(CONNECTION_LOCAL, user_input)

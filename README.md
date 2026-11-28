@@ -14,10 +14,10 @@ configurazione di Home Assistant. Riavvia Home Assistant dopo l'installazione.
 In **Impostazioni > Dispositivi e servizi**, aggiungi l'integrazione
 PowerMeter e scegli:
 
-- **Cloud**: inserisci l'URL HTTPS di base del servizio, compreso l'eventuale
-  prefisso del reverse proxy, e la chiave API **esterna** dell'asset, generata
-  nella sezione Home Assistant dell'app PowerMeter. Non usare la chiave interna
-  del dispositivo. Per più asset occorre configurare una voce per ogni chiave.
+- **Cloud**: inserisci la chiave API **esterna** dell'asset, generata nella
+  sezione Home Assistant dell'app PowerMeter. Non usare la chiave interna del
+  dispositivo. Il servizio usa sempre `https://api.powermeter.info/getlastdata`.
+  Per più asset occorre configurare una voce per ogni chiave.
 - **Locale**: inserisci l'URL HTTP del dispositivo, per esempio
   `http://192.168.1.20`. L'endpoint di lettura deve essere disponibile nel
   firmware. Usalo solo su una rete fidata: la connessione non è cifrata.
@@ -29,8 +29,10 @@ I canali possono rappresentare
 linee separate, non necessariamente fasi. Le varianti con e senza batteria
 condividono lo stesso modello: attiva **Il dispositivo ha una batteria**
 quando presente. Con la connessione locale il sensore usa `vbatt` come
-percentuale, limitata a 100; valori mancanti, negativi o non validi sono
-indisponibili. Il sensore batteria cloud non è ancora disponibile.
+percentuale, limitata a 100; con il cloud usa `charge`. Valori mancanti,
+negativi o non validi sono indisponibili; per il cloud anche valori sopra
+100 sono indisponibili. Abilita la batteria solo se realmente presente,
+perché il cloud può restituire valori sostitutivi per dispositivi senza.
 
 Le configurazioni esistenti conservano la precedente impostazione delle fasi
 finché non si seleziona un modello in **Riconfigura**. Cambiare modello può
@@ -50,11 +52,13 @@ avviene a ogni polling: mantieni corretti gli orologi. Il valore zero è valido.
 Una risposta cloud vuota non permette di distinguere una chiave revocata
 dall'assenza di dati.
 
-Per cambiare indirizzo o ruotare la chiave, usa **Riconfigura** sulla voce
+Anche le voci cloud già configurate con un altro indirizzo useranno il servizio
+ufficiale dopo l'aggiornamento; la chiave deve essere valida per tale servizio.
+Per cambiare indirizzo locale o ruotare la chiave, usa **Riconfigura** sulla voce
 esistente e inserisci nuovamente la chiave cloud. La nuova connessione deve
 identificare lo stesso asset: l'API non fornisce un identificatore con cui
 verificarlo. L'integrazione rileva duplicati con lo stesso URL locale o la
-stessa coppia URL/chiave cloud, ma non può riconoscere indirizzi alternativi,
+stessa chiave cloud, ma non può riconoscere indirizzi alternativi,
 chiavi diverse per lo stesso asset o l'accesso allo stesso dispositivo via
 cloud e locale. Evita di aggiungerli più volte.
 

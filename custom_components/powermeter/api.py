@@ -102,9 +102,13 @@ def parse_measurement(payload: object, connection: str, now: float) -> Measureme
     timestamp = _number(payload["timestamp"])
     if timestamp <= 0 or now - timestamp > MAX_SAMPLE_AGE or timestamp - now > MAX_FUTURE_SKEW:
         raise InvalidData("Measurement timestamp is stale or invalid")
-    battery = _optional_number(payload.get("vbatt")) if connection == CONNECTION_LOCAL else None
+    battery_field = "charge" if connection == CONNECTION_CLOUD else "vbatt"
+    battery = _optional_number(payload.get(battery_field))
     if battery is not None:
-        battery = min(battery, 100.0) if battery >= 0 else None
+        if battery < 0 or (connection == CONNECTION_CLOUD and battery > 100):
+            battery = None
+        elif connection == CONNECTION_LOCAL:
+            battery = min(battery, 100.0)
     return Measurement(
         power=power,
         timestamp=timestamp,

@@ -10,6 +10,7 @@ CONF_MODEL = "model"
 CONF_HAS_BATTERY = "has_battery"
 CONNECTION_CLOUD = "cloud"
 CONNECTION_LOCAL = "local"
+CLOUD_BASE_URL = "https://api.powermeter.info"
 
 MODEL_UNSPECIFIED = "unspecified"
 MODELS = {

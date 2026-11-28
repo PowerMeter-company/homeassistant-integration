@@ -1,6 +1,7 @@
 {
   "domain": "powermeter",
   "name": "PowerMeter",
+  "categories": ["energy.meters_monitoring"],
   "codeowners": ["@PowerMeter-company"],
   "config_flow": true,
   "documentation": "https://github.com/PowerMeter-company/homeassistant-integration",

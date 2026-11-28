@@ -88,3 +88,9 @@ python -m pytest -q tests
 
 GitHub Actions esegue i test, hassfest e la validazione HACS a ogni push e pull
 request, ogni giorno e su richiesta dalla scheda Actions.
+
+## Licenza
+
+Copyright (C) 2026 PowerMeter srls.
+
+GNU General Public License, versione 3: vedi [LICENSE](LICENSE).

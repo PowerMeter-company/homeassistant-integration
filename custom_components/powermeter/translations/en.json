@@ -1,0 +1,96 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Connect PowerMeter",
+        "description": "Configure one cloud asset or one local device. Cloud requires an external API key for the selected asset. Local uses the device's HTTP address.",
+        "data": {
+          "name": "Name",
+          "connection": "Connection",
+          "base_url": "Base URL",
+          "model": "PowerMeter model",
+          "has_battery": "Device has a battery",
+          "api_key": "External API key (cloud only)"
+        },
+        "data_description": {
+          "model": "The model determines whether individual channels are shown. Leave unspecified to keep existing settings.",
+          "has_battery": "Show battery level for local connections. Cloud battery data is not yet supported."
+        }
+      },
+      "reconfigure": {
+        "title": "Reconfigure PowerMeter",
+        "description": "Enter the connection details again. For cloud, provide the external API key, even if it has not changed. The new connection must refer to the same asset as before.",
+        "data": {
+          "name": "Name",
+          "connection": "Connection",
+          "base_url": "Base URL",
+          "model": "PowerMeter model",
+          "has_battery": "Device has a battery",
+          "api_key": "External API key (cloud only)"
+        },
+        "data_description": {
+          "model": "The model determines whether individual channels are shown. Leave unspecified to keep existing settings.",
+          "has_battery": "Show battery level for local connections. Cloud battery data is not yet supported."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Could not connect to the service or device.",
+      "invalid_input": "Enter a name and a valid HTTPS cloud URL or HTTP local URL, without credentials or a query string.",
+      "key_required": "Enter the external API key for this cloud asset.",
+      "no_data": "No valid, recent measurement is available. The key may be invalid, the asset may have no data, or the device clock may be incorrect.",
+      "rate_limited": "The cloud service is rate limiting requests. Wait and try again."
+    },
+    "abort": {
+      "already_configured": "This connection is already configured."
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "unspecified": "Unspecified",
+        "home_edition": "Home",
+        "green_edition": "Green",
+        "home_trifase": "Home Trifase",
+        "green_trifase": "Green Trifase",
+        "professional_xl": "Professional XL",
+        "home_vision": "Home Vision",
+        "green_vision": "Green Vision",
+        "business": "Business",
+        "green_business": "Green Business",
+        "professional": "Professional",
+        "green_professional": "Green Professional",
+        "one": "ONE",
+        "trifase_domestico": "Trifase Domestico",
+        "tre_linee_separate": "Tre Linee Separate",
+        "tre_linee_separate_green": "Tre Linee Separate Green",
+        "trifase_domestico_green": "Trifase Domestico Green"
+      }
+    },
+    "connection": {
+      "options": {
+        "cloud": "Cloud",
+        "local": "Local"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Power"
+      },
+      "powera": {
+        "name": "Power F1"
+      },
+      "powerb": {
+        "name": "Power F2"
+      },
+      "powerc": {
+        "name": "Power F3"
+      },
+      "battery": {
+        "name": "Battery"
+      }
+    }
+  }
+}

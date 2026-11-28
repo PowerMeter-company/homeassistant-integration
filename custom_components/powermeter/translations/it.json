@@ -1,0 +1,96 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Collega PowerMeter",
+        "description": "Configura un asset cloud o un dispositivo locale. Per il cloud serve la chiave API esterna dell'asset selezionato. Per la connessione locale usa l'indirizzo HTTP del dispositivo.",
+        "data": {
+          "name": "Nome",
+          "connection": "Connessione",
+          "base_url": "URL di base",
+          "model": "Modello PowerMeter",
+          "has_battery": "Il dispositivo ha una batteria",
+          "api_key": "Chiave API esterna (solo cloud)"
+        },
+        "data_description": {
+          "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
+          "has_battery": "Mostra il livello batteria per la connessione locale. Per il cloud non è ancora disponibile."
+        }
+      },
+      "reconfigure": {
+        "title": "Riconfigura PowerMeter",
+        "description": "Inserisci nuovamente i dati di connessione. Per il cloud inserisci la chiave API esterna anche se non è cambiata. La nuova connessione deve riferirsi allo stesso asset precedente.",
+        "data": {
+          "name": "Nome",
+          "connection": "Connessione",
+          "base_url": "URL di base",
+          "model": "Modello PowerMeter",
+          "has_battery": "Il dispositivo ha una batteria",
+          "api_key": "Chiave API esterna (solo cloud)"
+        },
+        "data_description": {
+          "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
+          "has_battery": "Mostra il livello batteria per la connessione locale. Per il cloud non è ancora disponibile."
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Impossibile connettersi al servizio o al dispositivo.",
+      "invalid_input": "Inserisci un nome e un URL cloud HTTPS o locale HTTP valido, senza credenziali o query.",
+      "key_required": "Inserisci la chiave API esterna di questo asset cloud.",
+      "no_data": "Non è disponibile una misura valida e recente. La chiave potrebbe non essere valida, l'asset potrebbe non avere dati oppure l'orologio del dispositivo potrebbe essere errato.",
+      "rate_limited": "Il servizio cloud limita le richieste. Attendi e riprova."
+    },
+    "abort": {
+      "already_configured": "Questa connessione è già configurata."
+    }
+  },
+  "selector": {
+    "model": {
+      "options": {
+        "unspecified": "Non specificato",
+        "home_edition": "Home",
+        "green_edition": "Green",
+        "home_trifase": "Home Trifase",
+        "green_trifase": "Green Trifase",
+        "professional_xl": "Professional XL",
+        "home_vision": "Home Vision",
+        "green_vision": "Green Vision",
+        "business": "Business",
+        "green_business": "Green Business",
+        "professional": "Professional",
+        "green_professional": "Green Professional",
+        "one": "ONE",
+        "trifase_domestico": "Trifase Domestico",
+        "tre_linee_separate": "Tre Linee Separate",
+        "tre_linee_separate_green": "Tre Linee Separate Green",
+        "trifase_domestico_green": "Trifase Domestico Green"
+      }
+    },
+    "connection": {
+      "options": {
+        "cloud": "Cloud",
+        "local": "Locale"
+      }
+    }
+  },
+  "entity": {
+    "sensor": {
+      "power": {
+        "name": "Potenza"
+      },
+      "powera": {
+        "name": "Potenza F1"
+      },
+      "powerb": {
+        "name": "Potenza F2"
+      },
+      "powerc": {
+        "name": "Potenza F3"
+      },
+      "battery": {
+        "name": "Batteria"
+      }
+    }
+  }
+}

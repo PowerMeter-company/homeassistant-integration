@@ -72,8 +72,8 @@ condividere chiavi, URL con query, cookie o dati reali nelle segnalazioni.
 
 ## Stato
 
-L'implementazione si basa sul contratto API fornito e richiede una verifica
-con un dispositivo reale e con l'ambiente cloud prima di una pubblicazione.
+L'integrazione è stata verificata su Home Assistant 2026.11.3 con connessioni
+locali (richiede firmware >= 3.8.0) e cloud (tutti i prodotti), anche in assenza di dati.
 
 ## Test
 

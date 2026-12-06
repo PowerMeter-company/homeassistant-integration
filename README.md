@@ -1,37 +1,39 @@
 # PowerMeter per Home Assistant
 
 Integrazione custom per leggere la **potenza istantanea**, in watt, di
-un asset PowerMeter tramite cloud oppure di un dispositivo tramite la sua API
+un dispositivo PowerMeter tramite cloud oppure tramite la sua API
 HTTP locale. Ogni configurazione usa una sola delle due connessioni.
 
 ## Installazione
 
-Con HACS, aggiungi questo repository come repository personalizzato di tipo
-integrazione e installa PowerMeter. In alternativa copia la cartella
-`custom_components/powermeter` nella cartella `custom_components` della
-configurazione di Home Assistant. Riavvia Home Assistant dopo l'installazione.
+In HACS, cerca PowerMeter nel marketplace e installalo. Riavvia Home Assistant
+dopo l'installazione.
 
 In **Impostazioni > Dispositivi e servizi**, aggiungi l'integrazione
 PowerMeter e scegli:
 
 - **Cloud**: inserisci la chiave API **esterna** dell'asset, generata nella
-  sezione Home Assistant dell'app PowerMeter. Non usare la chiave interna del
-  dispositivo. Il servizio usa sempre `https://api.powermeter.info/getlastdata`.
-  Per più asset occorre configurare una voce per ogni chiave.
+  sezione Impostazioni > Home Assistant dell'app PowerMeter. Il servizio usa sempre `https://api.powermeter.info/getlastdata`.
+  Per più asset occorre generare una chiave per ciascuno e configurare una voce per ogni chiave.
+
 - **Locale**: inserisci l'URL HTTP del dispositivo, per esempio
-  `http://192.168.1.20`. L'endpoint di lettura deve essere disponibile nel
-  firmware. Usalo solo su una rete fidata: la connessione non è cifrata.
+  `http://192.168.1.20`. Per individuare l'indirizzo IP locale del dispositivo
+  puoi verificare sul tuo router o nella sezione Info dell'app PowerMeter.
+  Richiede un firmware >= 3.8.0. Usalo solo su una rete fidata: la connessione non è cifrata.
 
 Seleziona la descrizione visibile del prodotto: le varianti con la stessa
 descrizione sono raggruppate. In base alla preview del catalogo vengono mostrati il
-totale oppure il totale e F1, F2 e F3 (campi `powera`, `powerb` e `powerc`).
-I canali possono rappresentare
-linee separate, non necessariamente fasi. Le varianti con e senza batteria
+totale oppure il totale e i valori dei singoli ingressi F1, F2 e F3 (campi `powera`,
+`powerb` e `powerc`).
+
+I canali possono rappresentare:
+- linee separate, non necessariamente fasi.
+- fasi elettriche separate.
+
+Le varianti con e senza batteria
 condividono lo stesso modello: attiva **Il dispositivo ha una batteria**
-quando presente. Con la connessione locale il sensore usa `vbatt` come
-percentuale, limitata a 100; con il cloud usa `charge`. Valori mancanti,
-negativi o non validi sono indisponibili; per il cloud anche valori sopra
-100 sono indisponibili. Abilita la batteria solo se realmente presente,
+quando presente, in questo modo vedrai il sensore della batteria utile
+per sapere quando sostituirla. Abilita la batteria solo se realmente presente,
 perché il cloud può restituire valori sostitutivi per dispositivi senza.
 
 Le configurazioni esistenti conservano la precedente impostazione delle fasi

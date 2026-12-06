@@ -8,13 +8,21 @@ CONF_BASE_URL = "base_url"
 CONF_THREE_PHASE = "three_phase"
 CONF_MODEL = "model"
 CONF_HAS_BATTERY = "has_battery"
+CONF_HOME_API_KEY = "home_api_key"
+CONF_GREEN_API_KEY = "green_api_key"
+CONF_SMARTKIT_PHASES = "smartkit_phases"
+SMARTKIT_PHASE_SINGLE = "single"
+SMARTKIT_PHASE_THREE = "three_phase"
 CONNECTION_CLOUD = "cloud"
 CONNECTION_LOCAL = "local"
 CLOUD_BASE_URL = "https://api.powermeter.info"
 
 MODEL_UNSPECIFIED = "unspecified"
+MODEL_ONE = "one"
+MODEL_SMARTKIT = "smartkit"
 MODELS = {
     MODEL_UNSPECIFIED: False,
+    MODEL_SMARTKIT: False,
     "home_edition": False,
     "green_edition": False,
     "home_trifase": False,
@@ -26,7 +34,7 @@ MODELS = {
     "green_business": True,
     "professional": True,
     "green_professional": True,
-    "one": False,
+    MODEL_ONE: False,
     "trifase_domestico": False,
     "tre_linee_separate": True,
     "tre_linee_separate_green": False,

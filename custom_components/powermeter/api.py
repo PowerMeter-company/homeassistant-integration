@@ -45,6 +45,16 @@ class Measurement:
     battery: float | None = None
 
 
+@dataclass(frozen=True, kw_only=True)
+class SmartKitMeasurement(Measurement):
+    """Keep source and phase measurements alongside the existing grid totals."""
+
+    home: Measurement
+    green: Measurement
+    grid_import: Measurement
+    grid_export: Measurement
+
+
 def normalize_base_url(value: str, connection: str) -> str:
     """Validate the configured endpoint, retaining any reverse-proxy prefix."""
     try:
@@ -199,3 +209,63 @@ class PowerMeterClient:
         except (aiohttp.ClientError, asyncio.TimeoutError):
             raise CannotConnect("Unable to contact the PowerMeter service") from None
         return parse_measurement(payload, self._connection, time.time())
+
+
+class SmartKitClient:
+    """Derive grid import and export from the HOME and GREEN cloud assets."""
+
+    def __init__(
+        self, home: PowerMeterClient, green: PowerMeterClient, three_phase: bool
+    ) -> None:
+        self._home = home
+        self._green = green
+        self._three_phase = three_phase
+
+    async def async_get_measurement(self) -> SmartKitMeasurement:
+        """Read both assets and derive non-negative grid flows."""
+        home = await self._home.async_get_measurement()
+        green = await self._green.async_get_measurement()
+        import_phases: list[float | None] = [None, None, None]
+        export_phases: list[float | None] = [None, None, None]
+        if self._three_phase:
+            phase_differences: list[float] = []
+            for field in ("powera", "powerb", "powerc"):
+                home_phase = getattr(home, field)
+                green_phase = getattr(green, field)
+                if home_phase is None or green_phase is None:
+                    raise InvalidData("A three-phase asset is missing a phase measurement")
+                phase_differences.append(home_phase - green_phase)
+            net_power = sum(phase_differences)
+            grid_import = sum(max(phase, 0.0) for phase in phase_differences)
+            grid_export = sum(max(-phase, 0.0) for phase in phase_differences)
+            import_phases = [max(phase, 0.0) for phase in phase_differences]
+            export_phases = [max(-phase, 0.0) for phase in phase_differences]
+        else:
+            net_power = home.power - green.power
+            grid_import = max(net_power, 0.0)
+            grid_export = max(-net_power, 0.0)
+        timestamp = min(home.timestamp, green.timestamp)
+        return SmartKitMeasurement(
+            power=net_power,
+            timestamp=timestamp,
+            powera=grid_import,
+            powerb=0.0,
+            powerc=grid_export,
+            battery=home.battery,
+            home=home,
+            green=green,
+            grid_import=Measurement(
+                power=grid_import,
+                timestamp=timestamp,
+                powera=import_phases[0],
+                powerb=import_phases[1],
+                powerc=import_phases[2],
+            ),
+            grid_export=Measurement(
+                power=grid_export,
+                timestamp=timestamp,
+                powera=export_phases[0],
+                powerb=export_phases[1],
+                powerc=export_phases[2],
+            ),
+        )

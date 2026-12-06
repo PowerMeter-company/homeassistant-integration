@@ -1,76 +1,33 @@
 # PowerMeter per Home Assistant
 
-Integrazione custom per leggere la **potenza istantanea**, in watt, di
+Integrazione per leggere la **potenza istantanea**, in watt, di
 un dispositivo PowerMeter tramite cloud oppure tramite la sua API
 HTTP locale. Ogni configurazione usa una sola delle due connessioni.
 
 ## Installazione
 
-In HACS, cerca PowerMeter nel marketplace e installalo. Riavvia Home Assistant
-dopo l'installazione.
+1. Installa l'integrazione da HACS cercando `PowerMeter` e poi riavvia Home Assistant.
+2. Apri **Impostazioni > Dispositivi e servizi** e seleziona **Aggiungi integrazione**.
+3. Scegli **PowerMeter**.
+4. Nel primo menu decidi come collegarti al tuo dispositivo:
+   - **Cloud**: usa la chiave API generata nell'app PowerMeter.
+   - **Locale**: usa l'URL HTTP del dispositivo, ad esempio `http://192.168.1.20`.
+5. Se hai un contatore di consumo e uno di produzione, scegli **SmartKit** nel menu del prodotto. In questo modo l'integrazione crea un dispositivo virtuale che unisce i due asset.
+6. Inserisci le chiavi API di **HOME** e **GREEN**. Se hai solo un dispositivo, usa la configurazione normale senza SmartKit.
+7. Scegli **monofase** o **trifase** in base alla tua installazione.
+8. Controlla la voce **Il dispositivo ha una batteria** solo se il tuo modello ne è davvero dotato. Le immagini sotto ti aiutano a scegliere correttamente:
 
-In **Impostazioni > Dispositivi e servizi**, aggiungi l'integrazione
-PowerMeter e scegli:
+Nessuna batteria:
+![Nessuna batteria: lascia la casella spenta se il dispositivo non ha batteria](images/no_battery.png)
 
-- **Cloud**: inserisci la chiave API **esterna** dell'asset, generata nella
-  sezione Impostazioni > Home Assistant dell'app PowerMeter. Il servizio usa sempre `https://api.powermeter.info/getlastdata`.
-  Per più asset occorre generare una chiave per ciascuno e configurare una voce per ogni chiave.
+Con batteria:
+![Con batteria: attiva la casella solo se il dispositivo è dotato di batteria](images/has_battery.png)
 
-- **Locale**: inserisci l'URL HTTP del dispositivo, per esempio
-  `http://192.168.1.20`. Per individuare l'indirizzo IP locale del dispositivo
-  puoi verificare sul tuo router o nella sezione Info dell'app PowerMeter.
-  Richiede un firmware >= 3.8.0. Usalo solo su una rete fidata: la connessione non è cifrata.
+9. Salva la configurazione. Home Assistant crea i sensori del tuo impianto e puoi usarli subito nelle automazioni, nelle viste e nei dashboard.
 
-Seleziona la descrizione visibile del prodotto: le varianti con la stessa
-descrizione sono raggruppate. In base alla preview del catalogo vengono mostrati il
-totale oppure il totale e i valori dei singoli ingressi F1, F2 e F3 (campi `powera`,
-`powerb` e `powerc`).
+Per la maggior parte delle installazioni domestiche, la scelta corretta è **monofase**. Se il tuo impianto è configurato con tre fasi, usa **trifase**. Se non sei sicuro, controlla la configurazione del tuo impianto oppure il modello del dispositivo PowerMeter.
 
-I canali possono rappresentare:
-- linee separate, non necessariamente fasi.
-- fasi elettriche separate.
-
-Le varianti con e senza batteria
-condividono lo stesso modello: attiva **Il dispositivo ha una batteria**
-quando presente, in questo modo vedrai il sensore della batteria utile
-per sapere quando sostituirla. Abilita la batteria solo se realmente presente,
-perché il cloud può restituire valori sostitutivi per dispositivi senza.
-
-Le configurazioni esistenti conservano la precedente impostazione delle fasi
-finché non si seleziona un modello in **Riconfigura**. Cambiare modello può
-lasciare le vecchie entità non più usate nel registro come indisponibili.
-Ogni canale mancante o non valido è indisponibile senza alterare la potenza
-totale; zero rimane un valore valido.
-
-Il polling avviene ogni 30 secondi. Il cloud viene interrogato in modo
-serializzato, con almeno due secondi tra richieste e rispetto di `Retry-After`.
-Il limite è condiviso fra le voci di questa istanza di Home Assistant; non
-coordina altri client o altre istanze.
-
-Una misura è indisponibile se il polling fallisce, mancano potenza o timestamp,
-il cloud segnala `olddata`, o il timestamp è più vecchio di cinque minuti o
-più avanti di 30 secondi rispetto all'orologio di Home Assistant. Il controllo
-avviene a ogni polling: mantieni corretti gli orologi. Il valore zero è valido.
-Una risposta cloud vuota non permette di distinguere una chiave revocata
-dall'assenza di dati.
-
-Anche le voci cloud già configurate con un altro indirizzo useranno il servizio
-ufficiale dopo l'aggiornamento; la chiave deve essere valida per tale servizio.
-Per cambiare indirizzo locale o ruotare la chiave, usa **Riconfigura** sulla voce
-esistente e inserisci nuovamente la chiave cloud. La nuova connessione deve
-identificare lo stesso asset: l'API non fornisce un identificatore con cui
-verificarlo. L'integrazione rileva duplicati con lo stesso URL locale o la
-stessa chiave cloud, ma non può riconoscere indirizzi alternativi,
-chiavi diverse per lo stesso asset o l'accesso allo stesso dispositivo via
-cloud e locale. Evita di aggiungerli più volte.
-
-Non vengono esposti energia o altri dati diagnostici, né calcolati flussi o consumi
-energetici. I sensori di potenza non distinguono automaticamente produzione e
-consumo: assegna un nome coerente con il dispositivo.
-
-La chiave cloud viene inviata nella query, come richiesto dall'API. Proteggi i
-log del server e dei proxy che potrebbero registrare l'URL completo; non
-condividere chiavi, URL con query, cookie o dati reali nelle segnalazioni.
+Se stai usando SmartKit (ha un dispositivo **HOME** e uno **GREEN**), i dati dei due dispositivi vengono uniti in modo semplice: da un lato il consumo e dall'altro la produzione. In questo modo puoi vedere subito i valori principali del tuo impianto senza doverli mettere insieme manualmente.
 
 ## Stato
 

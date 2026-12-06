@@ -4,12 +4,21 @@ from unittest.mock import AsyncMock, patch
 
 from homeassistant import config_entries
 from homeassistant.core import HomeAssistant
+from homeassistant.helpers.device_registry import async_get as async_get_device_registry
+from homeassistant.helpers.entity_registry import async_get as async_get_entity_registry
 from homeassistant.helpers.translation import async_get_translations
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 import pytest
 
 from custom_components.powermeter.api import InvalidData, Measurement
-from custom_components.powermeter.const import DOMAIN
+from custom_components.powermeter.const import (
+    CONF_GREEN_API_KEY,
+    CONF_HOME_API_KEY,
+    CONF_SMARTKIT_PHASES,
+    DOMAIN,
+    SMARTKIT_PHASE_SINGLE,
+    SMARTKIT_PHASE_THREE,
+)
 
 pytestmark = pytest.mark.usefixtures("enable_custom_integrations")
 
@@ -35,12 +44,22 @@ async def submit_flow(hass, flow, data):
     result = await hass.config_entries.flow.async_configure(
         flow["flow_id"], user_input=general
     )
-    assert result["step_id"] == data["connection"]
-    details = (
-        {"api_key": data["api_key"]}
-        if data["connection"] == "cloud"
-        else {"base_url": data["base_url"]}
-    )
+    step = "smartkit" if data.get("model") == "smartkit" else data["connection"]
+    assert result["step_id"] == step
+    if step == "smartkit":
+        details = {
+            CONF_HOME_API_KEY: data[CONF_HOME_API_KEY],
+            CONF_GREEN_API_KEY: data[CONF_GREEN_API_KEY],
+            CONF_SMARTKIT_PHASES: (
+                SMARTKIT_PHASE_THREE
+                if data.get("three_phase", False)
+                else SMARTKIT_PHASE_SINGLE
+            ),
+        }
+    elif data["connection"] == "cloud":
+        details = {"api_key": data["api_key"]}
+    else:
+        details = {"base_url": data["base_url"]}
     return await hass.config_entries.flow.async_configure(result["flow_id"], user_input=details)
 
 
@@ -64,6 +83,39 @@ async def test_connection_step_translations(hass, language, cloud_label, local_l
     assert translations["component.powermeter.config.step.local.data.base_url"] == local_label
 
 
+@pytest.mark.parametrize(
+    ("language", "home_label", "green_label", "phases_label"),
+    [
+        ("en", "HOME API key", "GREEN API key", "Phase configuration"),
+        ("it", "Chiave API HOME", "Chiave API GREEN", "Configurazione delle fasi"),
+    ],
+)
+async def test_smartkit_step_translations(
+    hass, language, home_label, green_label, phases_label
+):
+    translations = await async_get_translations(hass, language, "config", integrations={DOMAIN})
+    step = "component.powermeter.config.step.smartkit.data."
+    assert translations[f"{step}home_api_key"] == home_label
+    assert translations[f"{step}green_api_key"] == green_label
+    assert translations[f"{step}smartkit_phases"] == phases_label
+
+
+@pytest.mark.parametrize(
+    ("language", "single_label", "three_phase_label"),
+    [
+        ("en", "Single-phase", "Three-phase"),
+        ("it", "Monofase", "Trifase"),
+    ],
+)
+async def test_smartkit_phase_selector_translations(
+    hass, language, single_label, three_phase_label
+):
+    translations = await async_get_translations(hass, language, "selector", integrations={DOMAIN})
+    prefix = "component.powermeter.selector.smartkit_phases.options."
+    assert translations[f"{prefix}single"] == single_label
+    assert translations[f"{prefix}three_phase"] == three_phase_label
+
+
 async def test_dropdown_matches_visible_descriptions(hass: HomeAssistant):
     translations = await async_get_translations(hass, "it", "selector", integrations={DOMAIN})
     flow = await hass.config_entries.flow.async_init(
@@ -78,7 +130,7 @@ async def test_dropdown_matches_visible_descriptions(hass: HomeAssistant):
         if option != "unspecified"
     }
     assert labels == {
-        "Home", "Green", "Home Trifase", "Green Trifase", "Professional XL",
+        "SmartKit", "Home", "Green", "Home Trifase", "Green Trifase", "Professional XL",
         "Home Vision", "Green Vision", "Business", "Green Business", "Professional",
         "Green Professional", "ONE", "Trifase Domestico", "Tre Linee Separate",
         "Tre Linee Separate Green", "Trifase Domestico Green",
@@ -109,6 +161,499 @@ async def test_local_setup_and_unavailable(hass: HomeAssistant):
         await entry.runtime_data.async_refresh()
         assert hass.states.get("sensor.meter_power").state == "42"
         assert await hass.config_entries.async_unload(entry.entry_id)
+
+
+async def test_energy_sensors_integrate_total_and_channels(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Meter",
+        data={**LOCAL, "model": "home_vision", "three_phase": True},
+    )
+    entry.add_to_hass(hass)
+    sample = Measurement(1000, 1000, 400, 600, 0)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=sample,
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+
+        get_measurement.return_value = Measurement(2000, 1030, 800, 400, 0)
+        await entry.runtime_data.async_refresh()
+
+        total = hass.states.get("sensor.meter_energy")
+        phase_a = hass.states.get("sensor.meter_energy_f1")
+        phase_b = hass.states.get("sensor.meter_energy_f2")
+        assert total is not None
+        assert phase_a is not None
+        assert phase_b is not None
+        assert total.attributes["unit_of_measurement"] == "kWh"
+        assert total.attributes["device_class"] == "energy"
+        assert total.attributes["state_class"] == "total"
+        assert float(total.state) == pytest.approx(0.0125)
+        assert float(phase_a.state) == pytest.approx(0.005)
+        assert float(phase_b.state) == pytest.approx(0.0041667, abs=1e-6)
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert float(hass.states.get("sensor.meter_energy").state) == pytest.approx(0.0125)
+
+
+async def test_missing_channel_energy_waits_for_valid_sample(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Meter",
+        data={**LOCAL, "model": "home_vision", "three_phase": True},
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=Measurement(10, 1000, None, 10, 0),
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.meter_energy_f1").state == "unavailable"
+
+        get_measurement.return_value = Measurement(10, 1030, 0, 10, 0)
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.meter_energy_f1").state) == 0
+
+
+@pytest.mark.parametrize("connection", [LOCAL, CLOUD], ids=["local", "cloud"])
+async def test_one_grid_flows_and_energy(hass: HomeAssistant, connection):
+    entry = MockConfigEntry(
+        domain=DOMAIN, title="Meter", data={**connection, "model": "one"}
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=Measurement(0, 1000, 500, None, 200),
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert float(hass.states.get("sensor.meter_grid_import").state) == 300
+        assert float(hass.states.get("sensor.meter_grid_export").state) == 0
+        assert float(hass.states.get("sensor.meter_consumption").state) == 500
+        assert float(hass.states.get("sensor.meter_production").state) == 200
+        registry = async_get_entity_registry(hass)
+        assert registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_powera"
+        ) == "sensor.meter_consumption"
+        assert registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_energyc"
+        ) == "sensor.meter_energy_produced"
+
+        get_measurement.return_value = Measurement(0, 1030, 100, None, 300)
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.meter_grid_import").state) == 0
+        assert float(hass.states.get("sensor.meter_grid_export").state) == 200
+        assert float(hass.states.get("sensor.meter_imported_energy").state) == pytest.approx(
+            0.00125
+        )
+        assert float(hass.states.get("sensor.meter_exported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+
+        get_measurement.return_value = Measurement(0, 1060, None, None, 300)
+        await entry.runtime_data.async_refresh()
+        assert hass.states.get("sensor.meter_grid_import").state == "unavailable"
+        assert hass.states.get("sensor.meter_grid_export").state == "unavailable"
+        assert float(hass.states.get("sensor.meter_production").state) == 300
+
+        get_measurement.return_value = Measurement(0, 1070, 100, None, None)
+        await entry.runtime_data.async_refresh()
+        assert hass.states.get("sensor.meter_grid_import").state == "unavailable"
+        assert hass.states.get("sensor.meter_grid_export").state == "unavailable"
+        assert float(hass.states.get("sensor.meter_consumption").state) == 100
+
+        get_measurement.return_value = Measurement(0, 1090, 0, None, 0)
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.meter_grid_import").state) == 0
+        assert float(hass.states.get("sensor.meter_grid_export").state) == 0
+        assert float(hass.states.get("sensor.meter_imported_energy").state) == pytest.approx(
+            0.00125
+        )
+        assert float(hass.states.get("sensor.meter_exported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert float(hass.states.get("sensor.meter_imported_energy").state) == pytest.approx(
+            0.00125
+        )
+        assert float(hass.states.get("sensor.meter_exported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+
+
+async def test_one_grid_energy_waits_for_both_measurements(hass: HomeAssistant):
+    entry = MockConfigEntry(domain=DOMAIN, title="Meter", data={**LOCAL, "model": "one"})
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=Measurement(0, 1000, 100, None, None),
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.meter_grid_import").state == "unavailable"
+        assert hass.states.get("sensor.meter_imported_energy").state == "unavailable"
+        assert hass.states.get("sensor.meter_exported_energy").state == "unavailable"
+
+        get_measurement.return_value = Measurement(0, 1030, 100, None, 100)
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.meter_grid_import").state) == 0
+        assert float(hass.states.get("sensor.meter_imported_energy").state) == 0
+        assert float(hass.states.get("sensor.meter_exported_energy").state) == 0
+
+
+async def test_smartkit_model_and_consumption_entities(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="Smartkit",
+        data={**CLOUD, "model": "smartkit"},
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        return_value=Measurement(703, 1000),
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.smartkit_consumption").state == "703"
+        assert float(hass.states.get("sensor.smartkit_energy_consumed").state) == 0
+        device = async_get_device_registry(hass).async_get_device_by_identifier(
+            (DOMAIN, entry.entry_id), entry.entry_id
+        )
+        assert device is not None
+        assert device.model == "SmartKit"
+
+
+async def test_smartkit_creates_import_export_and_energy_sensors(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SmartKit",
+        data={
+            "name": "SmartKit",
+            "connection": "cloud",
+            "base_url": "https://api.powermeter.info",
+            "model": "smartkit",
+            CONF_HOME_API_KEY: "home-key",
+            CONF_GREEN_API_KEY: "green-key",
+        },
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        side_effect=[
+            Measurement(500, 1000),
+            Measurement(200, 1000),
+            Measurement(100, 1030),
+            Measurement(300, 1030),
+        ],
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert hass.states.get("sensor.smartkit_grid_import").state == "300"
+        assert float(hass.states.get("sensor.smartkit_grid_export").state) == 0
+        assert float(hass.states.get("sensor.smartkit_demand").state) == 500
+        assert float(hass.states.get("sensor.smartkit_production").state) == 200
+        assert hass.states.get("sensor.smartkit_demand_f1") is None
+
+        await entry.runtime_data.async_refresh()
+
+        assert float(hass.states.get("sensor.smartkit_grid_import").state) == 0
+        assert hass.states.get("sensor.smartkit_grid_export").state == "200"
+        assert float(hass.states.get("sensor.smartkit_demand").state) == 100
+        assert float(hass.states.get("sensor.smartkit_production").state) == 300
+        assert float(hass.states.get("sensor.smartkit_energy_consumed").state) == pytest.approx(
+            0.0025
+        )
+        assert float(hass.states.get("sensor.smartkit_energy_produced").state) == pytest.approx(
+            0.0020833, abs=1e-6
+        )
+        assert float(hass.states.get("sensor.smartkit_imported_energy").state) == pytest.approx(
+            0.00125
+        )
+        assert float(hass.states.get("sensor.smartkit_exported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+        registry = async_get_entity_registry(hass)
+        assert registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_powera"
+        ) == "sensor.smartkit_grid_import"
+        assert registry.async_get_entity_id(
+            "sensor", DOMAIN, f"{entry.entry_id}_energyc"
+        ) == "sensor.smartkit_exported_energy"
+
+        get_measurement.side_effect = [Measurement(100, 1030), Measurement(300, 1030)]
+        assert await hass.config_entries.async_unload(entry.entry_id)
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        for name, expected in (
+            ("energy_consumed", 0.0025),
+            ("energy_produced", 0.0020833),
+            ("imported_energy", 0.00125),
+            ("exported_energy", 0.0008333),
+        ):
+            assert float(hass.states.get(f"sensor.smartkit_{name}").state) == pytest.approx(
+                expected, abs=1e-6
+            )
+
+
+async def test_smartkit_three_phase_balances_phases_before_total(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SmartKit",
+        data={
+            "name": "SmartKit",
+            "connection": "cloud",
+            "base_url": "https://api.powermeter.info",
+            "model": "smartkit",
+            "three_phase": True,
+            CONF_HOME_API_KEY: "home-key",
+            CONF_GREEN_API_KEY: "green-key",
+        },
+    )
+    entry.add_to_hass(hass)
+    home = Measurement(200, 1000, 100, 0, 100)
+    green = Measurement(200, 1000, 100, 100, 0)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        side_effect=[
+            home,
+            green,
+            Measurement(200, 1030, 100, 0, 100),
+            Measurement(200, 1030, 100, 100, 0),
+        ],
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        assert float(hass.states.get("sensor.smartkit_grid_import").state) == 100
+        assert float(hass.states.get("sensor.smartkit_grid_export").state) == 100
+
+        await entry.runtime_data.async_refresh()
+
+        assert float(hass.states.get("sensor.smartkit_imported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+        assert float(hass.states.get("sensor.smartkit_exported_energy").state) == pytest.approx(
+            0.0008333, abs=1e-6
+        )
+
+
+async def test_smartkit_three_phase_details_and_energy(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SmartKit",
+        data={
+            **CLOUD,
+            "model": "smartkit",
+            "three_phase": True,
+            CONF_HOME_API_KEY: "home-key",
+            CONF_GREEN_API_KEY: "green-key",
+        },
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        side_effect=[
+            Measurement(1000, 1000, 600, 100, 300),
+            Measurement(750, 1000, 200, 350, 200),
+            Measurement(900, 1030, 100, 500, 300),
+            Measurement(700, 1030, 200, 200, 300),
+        ],
+    ) as get_measurement:
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        powers = {
+            "demand": (1000, 900),
+            "production": (750, 700),
+            "grid_import": (500, 300),
+            "grid_export": (250, 100),
+            "demand_f1": (600, 100),
+            "demand_f2": (100, 500),
+            "demand_f3": (300, 300),
+            "production_f1": (200, 200),
+            "production_f2": (350, 200),
+            "production_f3": (200, 300),
+            "grid_import_f1": (400, 0),
+            "grid_import_f2": (0, 300),
+            "grid_import_f3": (100, 0),
+            "grid_export_f1": (0, 100),
+            "grid_export_f2": (250, 0),
+            "grid_export_f3": (0, 0),
+        }
+        for name, (initial, _) in powers.items():
+            state = hass.states.get(f"sensor.smartkit_{name}")
+            assert float(state.state) == initial
+            assert state.attributes["unit_of_measurement"] == "W"
+        await entry.runtime_data.async_refresh()
+        for name, (_, updated) in powers.items():
+            assert float(hass.states.get(f"sensor.smartkit_{name}").state) == updated
+
+        energies = {
+            "energy_consumed": 0.0079167,
+            "energy_produced": 0.0060417,
+            "imported_energy": 0.0033333,
+            "exported_energy": 0.0014583,
+            "energy_consumed_f1": 0.0029167,
+            "energy_consumed_f2": 0.0025,
+            "energy_consumed_f3": 0.0025,
+            "energy_produced_f1": 0.0016667,
+            "energy_produced_f2": 0.0022917,
+            "energy_produced_f3": 0.0020833,
+            "imported_energy_f1": 0.0016667,
+            "imported_energy_f2": 0.00125,
+            "imported_energy_f3": 0.0004167,
+            "exported_energy_f1": 0.0004167,
+            "exported_energy_f2": 0.0010417,
+            "exported_energy_f3": 0,
+        }
+        for name, expected in energies.items():
+            state = hass.states.get(f"sensor.smartkit_{name}")
+            assert float(state.state) == pytest.approx(expected, abs=1e-6)
+            assert state.attributes["unit_of_measurement"] == "kWh"
+            assert state.attributes["device_class"] == "energy"
+        assert {
+            state.entity_id
+            for state in hass.states.async_all()
+            if state.entity_id.startswith("sensor.smartkit_")
+        } == {f"sensor.smartkit_{name}" for name in powers.keys() | energies.keys()}
+        assert get_measurement.await_count == 4
+
+        get_measurement.side_effect = [
+            Measurement(900, 1060, 100, None, 300),
+            Measurement(700, 1060, 200, 200, 300),
+        ]
+        await entry.runtime_data.async_refresh()
+        for name in powers:
+            assert hass.states.get(f"sensor.smartkit_{name}").state == "unavailable"
+        for name, expected in energies.items():
+            assert float(hass.states.get(f"sensor.smartkit_{name}").state) == pytest.approx(
+                expected, abs=1e-6
+            )
+
+
+async def test_smartkit_source_energy_uses_own_sample_timestamps(hass: HomeAssistant):
+    entry = MockConfigEntry(
+        domain=DOMAIN,
+        title="SmartKit",
+        data={
+            **CLOUD,
+            "model": "smartkit",
+            CONF_HOME_API_KEY: "home-key",
+            CONF_GREEN_API_KEY: "green-key",
+        },
+    )
+    entry.add_to_hass(hass)
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new_callable=AsyncMock,
+        side_effect=[
+            Measurement(600, 1000),
+            Measurement(300, 1005),
+            Measurement(600, 1030),
+            Measurement(300, 1005),
+            Measurement(600, 1030),
+            Measurement(300, 1035),
+        ],
+    ):
+        assert await hass.config_entries.async_setup(entry.entry_id)
+        await hass.async_block_till_done()
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.smartkit_energy_consumed").state) == pytest.approx(
+            0.005
+        )
+        assert float(hass.states.get("sensor.smartkit_energy_produced").state) == 0
+        await entry.runtime_data.async_refresh()
+        assert float(hass.states.get("sensor.smartkit_energy_consumed").state) == pytest.approx(
+            0.005
+        )
+        assert float(hass.states.get("sensor.smartkit_energy_produced").state) == pytest.approx(
+            0.0025
+        )
+
+
+async def test_smartkit_flow_requires_distinct_keys_and_validates_both(hass: HomeAssistant):
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"],
+        user_input={
+            "name": "SmartKit",
+            "connection": "cloud",
+            "model": "smartkit",
+        },
+    )
+    assert result["step_id"] == "smartkit"
+    assert {field.schema for field in result["data_schema"].schema} == {
+        CONF_SMARTKIT_PHASES,
+        CONF_HOME_API_KEY,
+        CONF_GREEN_API_KEY,
+    }
+
+    result = await hass.config_entries.flow.async_configure(
+        result["flow_id"],
+        user_input={
+            CONF_SMARTKIT_PHASES: SMARTKIT_PHASE_SINGLE,
+            CONF_HOME_API_KEY: "same-key",
+            CONF_GREEN_API_KEY: "same-key",
+        },
+    )
+    assert result["errors"]["base"] == "same_smartkit_key"
+
+    calls = []
+
+    async def get_measurement(client):
+        calls.append(client._api_key)
+        return Measurement(600, 1000, 200, 200, 200)
+
+    with patch(
+        "custom_components.powermeter.api.PowerMeterClient.async_get_measurement",
+        new=get_measurement,
+    ):
+        result = await hass.config_entries.flow.async_configure(
+            result["flow_id"],
+            user_input={
+                CONF_HOME_API_KEY: "home-key",
+                CONF_GREEN_API_KEY: "green-key",
+                CONF_SMARTKIT_PHASES: SMARTKIT_PHASE_THREE,
+            },
+        )
+    assert result["type"] == "create_entry"
+    assert result["data"][CONF_HOME_API_KEY] == "home-key"
+    assert result["data"][CONF_GREEN_API_KEY] == "green-key"
+    assert result["data"]["three_phase"] is True
+    assert "api_key" not in result["data"]
+    assert calls[:2] == ["home-key", "green-key"]
+
+
+async def test_smartkit_requires_cloud_connection(hass: HomeAssistant):
+    flow = await hass.config_entries.flow.async_init(
+        DOMAIN, context={"source": config_entries.SOURCE_USER}
+    )
+    result = await hass.config_entries.flow.async_configure(
+        flow["flow_id"],
+        user_input={
+            "name": "SmartKit",
+            "connection": "local",
+            "model": "smartkit",
+        },
+    )
+    assert result["type"] == "form"
+    assert result["errors"]["base"] == "smartkit_cloud_required"
 
 
 async def test_cloud_flow_duplicate_and_reconfigure(hass: HomeAssistant):
@@ -234,7 +779,14 @@ async def test_model_preview_controls_channels(hass: HomeAssistant, model, has_p
         result = await submit_flow(hass, flow, {**LOCAL, "model": model})
         assert result["type"] == "create_entry"
         await hass.async_block_till_done()
-        assert hass.states.get("sensor.meter_power").state == "10"
+        if model == "one":
+            assert hass.states.get("sensor.meter_power") is None
+            assert hass.states.get("sensor.meter_consumption").state == "1"
+            assert hass.states.get("sensor.meter_production").state == "3"
+            assert hass.states.get("sensor.meter_energy_consumed") is not None
+            assert hass.states.get("sensor.meter_energy_produced") is not None
+        else:
+            assert hass.states.get("sensor.meter_power").state == "10"
         assert (hass.states.get("sensor.meter_power_f1") is not None) is has_phases
 
 

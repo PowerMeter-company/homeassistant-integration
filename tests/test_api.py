@@ -11,8 +11,10 @@ from custom_components.powermeter.api import (
     CannotConnect,
     CloudRequestGate,
     InvalidData,
+    Measurement,
     PowerMeterClient,
     RateLimited,
+    SmartKitClient,
     normalize_base_url,
     parse_measurement,
 )
@@ -51,6 +53,66 @@ def test_invalid_or_stale_measurement(payload):
 def test_freshness_boundaries_and_local_has_no_olddata():
     assert parse_measurement({"power": 0, "timestamp": 700}, CONNECTION_LOCAL, 1000)
     assert parse_measurement({"power": 0, "timestamp": 1030}, CONNECTION_LOCAL, 1000)
+
+
+@pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("home_power", "green_power", "expected_import", "expected_export"),
+    [(500, 200, 300, 0), (100, 300, 0, 200), (250, 250, 0, 0)],
+)
+async def test_smartkit_derives_non_negative_grid_flows(
+    home_power, green_power, expected_import, expected_export
+):
+    home = Mock()
+    home.async_get_measurement = AsyncMock(return_value=Measurement(home_power, 1000))
+    green = Mock()
+    green.async_get_measurement = AsyncMock(return_value=Measurement(green_power, 1000))
+
+    measurement = await SmartKitClient(home, green, three_phase=False).async_get_measurement()
+
+    assert measurement.power == home_power - green_power
+    assert measurement.powera == expected_import
+    assert measurement.powerc == expected_export
+    assert measurement.timestamp == 1000
+    assert measurement.home.power == home_power
+    assert measurement.green.power == green_power
+
+
+@pytest.mark.asyncio
+async def test_smartkit_balances_each_phase_before_summing():
+    home = Mock()
+    home.async_get_measurement = AsyncMock(
+        return_value=Measurement(200, 1000, 100, 0, 100)
+    )
+    green = Mock()
+    green.async_get_measurement = AsyncMock(
+        return_value=Measurement(200, 1000, 100, 100, 0)
+    )
+
+    measurement = await SmartKitClient(home, green, three_phase=True).async_get_measurement()
+
+    assert measurement.power == 0
+    assert measurement.powera == 100
+    assert measurement.powerc == 100
+    assert measurement.home == Measurement(200, 1000, 100, 0, 100)
+    assert measurement.green == Measurement(200, 1000, 100, 100, 0)
+    assert measurement.grid_import == Measurement(100, 1000, 0, 0, 100)
+    assert measurement.grid_export == Measurement(100, 1000, 0, 100, 0)
+
+
+@pytest.mark.asyncio
+async def test_smartkit_rejects_missing_three_phase_data():
+    home = Mock()
+    home.async_get_measurement = AsyncMock(
+        return_value=Measurement(200, 1000, 100, None, 100)
+    )
+    green = Mock()
+    green.async_get_measurement = AsyncMock(
+        return_value=Measurement(200, 1000, 100, 100, 0)
+    )
+
+    with pytest.raises(InvalidData, match="missing a phase measurement"):
+        await SmartKitClient(home, green, three_phase=True).async_get_measurement()
 
 
 def test_phase_values_preserve_zero_and_reject_invalid_individually():

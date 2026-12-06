@@ -11,7 +11,7 @@
           "has_battery": "Il dispositivo ha una batteria"
         },
         "data_description": {
-          "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
+          "model": "Il modello determina quali sensori mostrare. Lascia non specificato per conservare le impostazioni precedenti.",
           "has_battery": "Mostra il livello batteria se il dispositivo ne è dotato."
         }
       },
@@ -25,7 +25,7 @@
           "has_battery": "Il dispositivo ha una batteria"
         },
         "data_description": {
-          "model": "Il modello determina se mostrare i singoli canali oltre al totale. Lascia non specificato per conservare le impostazioni precedenti.",
+          "model": "Il modello determina quali sensori mostrare. Lascia non specificato per conservare le impostazioni precedenti.",
           "has_battery": "Mostra il livello batteria se il dispositivo ne è dotato."
         }
       },
@@ -42,12 +42,23 @@
         "data": {
           "base_url": "Indirizzo del dispositivo"
         }
+      },
+      "smartkit": {
+        "title": "Collega SmartKit",
+        "description": "Scegli se entrambi i dispositivi sono monofase o trifase, poi inserisci le chiavi API cloud distinte dei dispositivi HOME e GREEN. In modalità trifase il bilancio viene calcolato separatamente per ogni fase.",
+        "data": {
+          "smartkit_phases": "Configurazione delle fasi",
+          "home_api_key": "Chiave API HOME",
+          "green_api_key": "Chiave API GREEN"
+        }
       }
     },
     "error": {
       "cannot_connect": "Impossibile connettersi al servizio o al dispositivo.",
       "invalid_input": "Inserisci dati validi; l'indirizzo locale deve usare HTTP, senza credenziali o query.",
       "key_required": "Inserisci la chiave API esterna di questo asset cloud.",
+      "same_smartkit_key": "Le chiavi HOME e GREEN devono essere diverse.",
+      "smartkit_cloud_required": "SmartKit richiede la connessione Cloud.",
       "no_data": "Non è disponibile una misura valida e recente. La chiave potrebbe non essere valida, l'asset potrebbe non avere dati oppure l'orologio del dispositivo potrebbe essere errato.",
       "rate_limited": "Il servizio cloud limita le richieste. Attendi e riprova."
     },
@@ -59,6 +70,7 @@
     "model": {
       "options": {
         "unspecified": "Non specificato",
+        "smartkit": "SmartKit",
         "home_edition": "Home",
         "green_edition": "Green",
         "home_trifase": "Home Trifase",
@@ -82,12 +94,132 @@
         "cloud": "Cloud",
         "local": "Locale"
       }
+    },
+    "smartkit_phases": {
+      "options": {
+        "single": "Monofase",
+        "three_phase": "Trifase"
+      }
     }
   },
   "entity": {
     "sensor": {
       "power": {
         "name": "Potenza"
+      },
+      "consumption": {
+        "name": "Consumo"
+      },
+      "consumption_energy": {
+        "name": "Energia consumata"
+      },
+      "demand": {
+        "name": "Fabbisogno"
+      },
+      "demand_energy": {
+        "name": "Energia consumata"
+      },
+      "demand_f1": {
+        "name": "Fabbisogno F1"
+      },
+      "demand_f2": {
+        "name": "Fabbisogno F2"
+      },
+      "demand_f3": {
+        "name": "Fabbisogno F3"
+      },
+      "demand_energy_f1": {
+        "name": "Energia consumata F1"
+      },
+      "demand_energy_f2": {
+        "name": "Energia consumata F2"
+      },
+      "demand_energy_f3": {
+        "name": "Energia consumata F3"
+      },
+      "grid_import": {
+        "name": "Importazione rete"
+      },
+      "grid_export": {
+        "name": "Esportazione rete"
+      },
+      "grid_import_energy": {
+        "name": "Energia importata"
+      },
+      "grid_export_energy": {
+        "name": "Energia esportata"
+      },
+      "grid_import_f1": {
+        "name": "Importazione rete F1"
+      },
+      "grid_import_f2": {
+        "name": "Importazione rete F2"
+      },
+      "grid_import_f3": {
+        "name": "Importazione rete F3"
+      },
+      "grid_export_f1": {
+        "name": "Esportazione rete F1"
+      },
+      "grid_export_f2": {
+        "name": "Esportazione rete F2"
+      },
+      "grid_export_f3": {
+        "name": "Esportazione rete F3"
+      },
+      "grid_import_energy_f1": {
+        "name": "Energia importata F1"
+      },
+      "grid_import_energy_f2": {
+        "name": "Energia importata F2"
+      },
+      "grid_import_energy_f3": {
+        "name": "Energia importata F3"
+      },
+      "grid_export_energy_f1": {
+        "name": "Energia esportata F1"
+      },
+      "grid_export_energy_f2": {
+        "name": "Energia esportata F2"
+      },
+      "grid_export_energy_f3": {
+        "name": "Energia esportata F3"
+      },
+      "production": {
+        "name": "Produzione"
+      },
+      "production_energy": {
+        "name": "Energia prodotta"
+      },
+      "production_f1": {
+        "name": "Produzione F1"
+      },
+      "production_f2": {
+        "name": "Produzione F2"
+      },
+      "production_f3": {
+        "name": "Produzione F3"
+      },
+      "production_energy_f1": {
+        "name": "Energia prodotta F1"
+      },
+      "production_energy_f2": {
+        "name": "Energia prodotta F2"
+      },
+      "production_energy_f3": {
+        "name": "Energia prodotta F3"
+      },
+      "energy": {
+        "name": "Energia"
+      },
+      "energya": {
+        "name": "Energia F1"
+      },
+      "energyb": {
+        "name": "Energia F2"
+      },
+      "energyc": {
+        "name": "Energia F3"
       },
       "powera": {
         "name": "Potenza F1"

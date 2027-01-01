@@ -41,7 +41,7 @@ I test automatici richiedono Python 3.14 e il pacchetto
 2026.10.4. L'integrazione è stata anche provata su Home Assistant 2026.11.3:
 
 ```shell
-python -m pip install pytest-homeassistant-custom-component==0.13.375
+python -m pip install pytest-homeassistant-custom-component==0.13.375 habluetooth==9.0.0
 python -m pytest -q tests
 ```
 
